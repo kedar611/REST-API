@@ -72,6 +72,14 @@ Run the same collection from the terminal with `npm test`. Override the base URL
 
 See [the recorded local test results](postman/TEST-RESULTS.md).
 
+## Deploy on Railway with MongoDB
+
+1. Create a [Railway project](https://railway.com/new) and add this GitHub repository as a service. Railway reads `railway.json` for the start command and `/health` check.
+2. In the same project and environment, add a **MongoDB** service using Railway's database template.
+3. Open **Variables** on the API service. Enter `MONGODB_URI` as the key and `${{MongoDB.MONGO_URL}}` as the value. Use the MongoDB service's actual name in the reference if you rename it. Railway resolves the private connection string at deploy time.
+4. Deploy the API service. In **Settings → Networking**, generate a public domain for the API.
+5. When the deployment is active, open `/health` on the generated domain and run the Postman collection using that domain as `baseUrl`.
+
 ## Deploy on Render with MongoDB Atlas
 
 1. In [MongoDB Atlas](https://www.mongodb.com/docs/atlas/getting-started/), create or select a cluster and a database user with `readWrite` access to `assignment6`. Use the Atlas driver connection string and include `/assignment6` before the query parameters. URL-encode special characters in the database password.
