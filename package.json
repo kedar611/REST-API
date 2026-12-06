@@ -1,0 +1,20 @@
+{
+  "name": "assignment6-books-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A REST API for a book catalog",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "newman run postman/assignment6.postman_collection.json"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mongoose": "^9.0.0"
+  },
+  "devDependencies": {
+    "newman": "^6.2.2"
+  }
+}

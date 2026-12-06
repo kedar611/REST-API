@@ -1,0 +1,1089 @@
+{
+  "info": {
+    "name": "Assignment 6 | Books REST API",
+    "description": "Run all requests in order. The collection creates one book, saves its ID, verifies database-backed CRUD and input handling, and deletes the book. Set baseUrl to the local or deployed API address without a trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    },
+    {
+      "key": "bookId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Check service health",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('bookId');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Service is ready\", function () {",
+              "  pm.expect(pm.response.json()).to.eql({ status: 'ok' });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create a book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 201\", function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "const book = pm.response.json();",
+              "pm.test(\"Book has a MongoDB ID and Location points to it\", function () {",
+              "  pm.expect(book._id).to.match(/^[0-9a-f]{24}$/);",
+              "  pm.expect(pm.response.headers.get('Location')).to.eql('/api/books/' + book._id);",
+              "});",
+              "pm.test(\"Title is trimmed and availability defaults to true\", function () {",
+              "  pm.expect(book).to.include({\"title\":\"The Left Hand of Darkness\",\"author\":\"Ursula K. Le Guin\",\"publishedYear\":1969,\"available\":true});",
+              "  pm.expect(book.createdAt).to.be.a('string');",
+              "  pm.expect(book.updatedAt).to.be.a('string');",
+              "});",
+              "if (pm.response.code === 201 && typeof book._id === 'string') {",
+              "  pm.collectionVariables.set('bookId', book._id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"  The Left Hand of Darkness  \",\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": 1969\n}"
+        }
+      }
+    },
+    {
+      "name": "List books",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"List contains the book created in this run\", function () {",
+              "  const books = pm.response.json();",
+              "  pm.expect(books).to.be.an('array');",
+              "  pm.expect(books.map(function (book) { return book._id; })).to.include(pm.collectionVariables.get('bookId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read the created book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Stored book matches the create request\", function () {",
+              "  const book = pm.response.json();",
+              "  pm.expect(book._id).to.eql(pm.collectionVariables.get('bookId'));",
+              "  pm.expect(book).to.include({\"title\":\"The Left Hand of Darkness\",\"author\":\"Ursula K. Le Guin\",\"publishedYear\":1969,\"available\":true});",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Update availability",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Updated book has the same ID and other fields\", function () {",
+              "  const book = pm.response.json();",
+              "  pm.expect(book._id).to.eql(pm.collectionVariables.get('bookId'));",
+              "  pm.expect(book).to.include({\"title\":\"The Left Hand of Darkness\",\"author\":\"Ursula K. Le Guin\",\"publishedYear\":1969,\"available\":false});",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"available\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Read the book after update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Availability change persisted\", function () {",
+              "  const book = pm.response.json();",
+              "  pm.expect(book._id).to.eql(pm.collectionVariables.get('bookId'));",
+              "  pm.expect(book.available).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reject missing title",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies title\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"title\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": 1969\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject blank title",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies title\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"title\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"   \",\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": 1969\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject publication year sent as text",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies publishedYear\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"publishedYear\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Left Hand of Darkness\",\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": \"1969\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject year outside the schema range",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies publishedYear\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"publishedYear\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"The Left Hand of Darkness\",\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": 10000\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject fractional year in update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies publishedYear\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"publishedYear\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"publishedYear\": 1969.5\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject an empty update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "Reject an unknown update field",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies genre\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"genre\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"genre\": \"Fiction\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject a non-boolean availability value",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is VALIDATION_ERROR and identifies available\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"VALIDATION_ERROR\");",
+              "  pm.expect(error.details.map(function (detail) { return detail.field; })).to.include(\"available\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"available\": \"false\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject malformed JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is INVALID_JSON\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"INVALID_JSON\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":"
+        }
+      }
+    },
+    {
+      "name": "Reject an unsupported content type",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 415\", function () {",
+              "  pm.response.to.have.status(415);",
+              "});",
+              "pm.test(\"Error code is UNSUPPORTED_MEDIA_TYPE\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"UNSUPPORTED_MEDIA_TYPE\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "sample text"
+        }
+      }
+    },
+    {
+      "name": "Reject an oversized JSON body",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('longTitle', 'x'.repeat(17000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 413\", function () {",
+              "  pm.response.to.have.status(413);",
+              "});",
+              "pm.test(\"Error code is PAYLOAD_TOO_LARGE\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"PAYLOAD_TOO_LARGE\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{longTitle}}\",\n  \"author\": \"Ursula K. Le Guin\",\n  \"publishedYear\": 1969\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject a malformed ID on read",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is INVALID_ID\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"INVALID_ID\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/invalid-id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "invalid-id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reject a malformed ID on update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is INVALID_ID\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"INVALID_ID\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/invalid-id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "invalid-id"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"available\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Reject a malformed ID on delete",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 400\", function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Error code is INVALID_ID\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"INVALID_ID\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/invalid-id",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "invalid-id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Return JSON for an unknown route",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error code is ROUTE_NOT_FOUND\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"ROUTE_NOT_FOUND\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/unknown-route",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "unknown-route"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete the created book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 204\", function () {",
+              "  pm.response.to.have.status(204);",
+              "});",
+              "pm.test(\"Delete response has an empty body\", function () {",
+              "  pm.expect(pm.response.text()).to.eql('');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read a deleted book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error code is BOOK_NOT_FOUND\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"BOOK_NOT_FOUND\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Update a deleted book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error code is BOOK_NOT_FOUND\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"BOOK_NOT_FOUND\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"available\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Delete a missing book",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error code is BOOK_NOT_FOUND\", function () {",
+              "  const error = pm.response.json().error;",
+              "  pm.expect(error.code).to.eql(\"BOOK_NOT_FOUND\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List books after deletion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"List omits the deleted book\", function () {",
+              "  const books = pm.response.json();",
+              "  pm.expect(books).to.be.an('array');",
+              "  pm.expect(books.map(function (book) { return book._id; })).not.to.include(pm.collectionVariables.get('bookId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    }
+  ]
+}
