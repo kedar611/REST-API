@@ -1,6 +1,22 @@
 const mongoose = require('mongoose');
 const app = require('./app');
 
+function startupErrorMessage(error) {
+  if (error.name !== 'MongoServerError') {
+    return error.constructor === Error ? error.message : error.name;
+  }
+
+  const code = Number.isInteger(error.code) ? ` (code ${error.code})` : '';
+  const summary = `MongoServerError${code}`;
+  if (error.code === 18 || /\b(?:bad auth|authentication failed)\b/i.test(error.message)) {
+    return `${summary}. Database authentication failed. Check the database username and password.`;
+  }
+  if (error.code === 13) {
+    return `${summary}. Check the database user's permissions.`;
+  }
+  return summary;
+}
+
 async function start() {
   const { MONGODB_URI, PORT = '3000' } = process.env;
   if (!MONGODB_URI) throw new Error('Set MONGODB_URI before starting the API');
@@ -33,7 +49,6 @@ async function start() {
 }
 
 start().catch((error) => {
-  const message = error.constructor === Error ? error.message : error.name;
-  console.error(`API startup failed. Check PORT and MONGODB_URI. ${message}`);
+  console.error(`API startup failed. Check PORT and MONGODB_URI. ${startupErrorMessage(error)}`);
   process.exit(1);
 });
